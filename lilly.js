@@ -69,9 +69,9 @@ function petalSurface(o) {
 }
 
 const C = {
-  crimson:[0.94,0.29,0.57], pink:[1,0.62,0.79], pale:[1,0.91,0.96], deep:[0.56,0.10,0.31],
-  nectar:[0.98,0.69,0.70], backPink:[0.94,0.55,0.73], backGreen:[0.78,0.58,0.62],
-  wiltY:[0.98,0.69,0.78], wiltP:[0.88,0.44,0.65], leafD:[0.10,0.26,0.08], leafL:[0.32,0.52,0.18],
+  crimson:[0.88,0.025,0.055], pink:[1,0.18,0.14], pale:[1,0.78,0.68], deep:[0.35,0.005,0.018],
+  nectar:[0.98,0.50,0.25], backPink:[0.75,0.16,0.13], backGreen:[0.50,0.20,0.10],
+  wiltY:[0.88,0.28,0.16], wiltP:[0.65,0.045,0.08], leafD:[0.10,0.26,0.08], leafL:[0.32,0.52,0.18],
 };
 
 function addPetal(fr,o,mode,nPts,nHair) {
@@ -134,8 +134,8 @@ function addPetal(fr,o,mode,nPts,nHair) {
     d=norm([d[0]+rnd(-0.45,0.45),d[1]+rnd(-0.45,0.45),d[2]+rnd(-0.45,0.45)]);
     const len=o.L*rnd(0.025,0.075)*(rand()<0.08?2.2:1)*(mode==='leaf'?0.6:1);
     const W=fr.pt(P), V=fr.dir(d).map(x=>x*len);
-    const base=mode==='leaf'?[0.45,0.6,0.3]:mode==='wilt'?[0.95,0.88,0.6]:[0.97,0.8,0.86];
-    const tip=mode==='leaf'?[0.7,0.8,0.55]:[1,0.95,0.96];
+    const base=mode==='leaf'?[0.45,0.6,0.3]:mode==='wilt'?[0.95,0.70,0.55]:[1,0.68,0.62];
+    const tip=mode==='leaf'?[0.7,0.8,0.55]:[1,0.88,0.82];
     const seed=rand();
     put(HAIR,W,base,V,seed,0); put(HAIR,W,tip,V,seed,1);
   }
