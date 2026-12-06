@@ -5,7 +5,6 @@ const cv = document.getElementById('gl');
 const gl = cv.getContext('webgl', { antialias: true, alpha: false });
 if (!gl) {
   document.getElementById('fallback').hidden = false;
-  document.getElementById('pause').hidden = true;
   throw new Error('WebGL is unavailable. Please use a browser with hardware acceleration.');
 }
 
@@ -70,9 +69,9 @@ function petalSurface(o) {
 }
 
 const C = {
-  crimson:[0.82,0.07,0.27], pink:[0.95,0.33,0.52], pale:[1,0.86,0.91], deep:[0.46,0.01,0.14],
-  nectar:[0.90,0.82,0.22], backPink:[0.80,0.42,0.55], backGreen:[0.66,0.70,0.34],
-  wiltY:[0.88,0.76,0.26], wiltP:[0.74,0.40,0.50], leafD:[0.10,0.26,0.08], leafL:[0.32,0.52,0.18],
+  crimson:[0.94,0.29,0.57], pink:[1,0.62,0.79], pale:[1,0.91,0.96], deep:[0.56,0.10,0.31],
+  nectar:[0.98,0.69,0.70], backPink:[0.94,0.55,0.73], backGreen:[0.78,0.58,0.62],
+  wiltY:[0.98,0.69,0.78], wiltP:[0.88,0.44,0.65], leafD:[0.10,0.26,0.08], leafL:[0.32,0.52,0.18],
 };
 
 function addPetal(fr,o,mode,nPts,nHair) {
@@ -364,34 +363,18 @@ addEventListener('pointermove',e=>{
 });
 
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
-const pauseButton = document.getElementById('pause');
-let paused=motionPreference.matches,t=0,last=performance.now();
-function updatePauseButton() {
-  pauseButton.textContent = paused ? 'Play' : 'Pause';
-  pauseButton.setAttribute('aria-label', paused ? 'Play animation' : 'Pause animation');
-  pauseButton.setAttribute('aria-pressed', String(paused));
-}
-function togglePause() { paused=!paused; updatePauseButton(); }
-pauseButton.addEventListener('click', togglePause);
-motionPreference.addEventListener('change', e => { paused=e.matches; updatePauseButton(); });
+let reducedMotion=motionPreference.matches,t=0,last=performance.now();
+motionPreference.addEventListener('change', e => { reducedMotion=e.matches; });
 addEventListener('pointerout', e => {
   if (!e.relatedTarget) { mouse.tx=0; mouse.ty=0; }
-});
-updatePauseButton();
-
-addEventListener('keydown',e=>{
-  if(e.code==='Space' && !e.repeat && !['BUTTON','A','INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)){
-    togglePause();
-    e.preventDefault();
-  }
 });
 
 function frameLoop(now) {
   const dt=Math.min(0.05,(now-last)/1000);
   last=now;
-  if(!paused && !document.hidden)t+=dt;
+  if(!reducedMotion && !document.hidden)t+=dt;
 
-  if (!paused) {
+  if (!reducedMotion) {
     mouse.x+=(mouse.tx-mouse.x)*0.05;
     mouse.y+=(mouse.ty-mouse.y)*0.05;
   }
