@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#000000">
   <meta name="description" content="Lilly — a living bouquet of red lilies, drawn in light. A peaceful screensaver with a live Nepal-time clock.">
   <title>Lilly — A moment of calm</title>
-  <link rel="icon" href="/favicon.svg?v=red-clock-1" type="image/svg+xml">
-  <link rel="stylesheet" href="/style.css?v=red-clock-1">
-  <script src="/clock.js?v=red-clock-1" defer></script>
-  <script src="/lilly.js?v=red-clock-1" defer></script>
+  <link rel="icon" href="/favicon.svg?v=bloom-loop-1" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css?v=bloom-loop-1">
+  <script src="/clock.js?v=bloom-loop-1" defer></script>
+  <script type="module" src="/lilly.js?v=bloom-loop-1"></script>
 </head>
 <body>
   <main aria-label="Lilly, an animated bouquet">
@@ -17,6 +17,17 @@
     <div id="fallback" role="status" hidden>This bouquet needs WebGL. Try a browser with hardware acceleration enabled.</div>
     <noscript><p class="no-script">Enable JavaScript to see the flowers.</p></noscript>
   </main>
+  <section class="bloom-controls" aria-label="Bloom controls">
+    <output id="bloom-status" class="phase-label" aria-live="polite">Blooming</output>
+    <div class="mode-switch" role="group" aria-label="Animation mode">
+      <button id="auto-mode" type="button" aria-pressed="true">Auto</button>
+      <button id="manual-mode" type="button" aria-pressed="false">Manual</button>
+    </div>
+    <div id="manual-actions" class="manual-actions" role="group" aria-label="Control the flowers" hidden>
+      <button id="bloom" type="button">Bloom</button>
+      <button id="close" type="button">Close</button>
+    </div>
+  </section>
   <aside class="clock" aria-label="Current time in Nepal">
     <div class="clock-face"><time id="nepal-time"></time><span id="period" class="period" aria-hidden="true"></span></div>
     <div class="timezone">Nepal <span aria-hidden="true">·</span> NPT</div>

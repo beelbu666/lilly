@@ -1,10 +1,13 @@
 // Procedural lily artwork adapted from https://neetz.site/lily/.
 // Original creator: https://www.instagram.com/art.diaryy._/
+import { BloomCycle } from './bloom-cycle.mjs?v=bloom-loop-1';
+
 const TAU = Math.PI * 2;
 const cv = document.getElementById('gl');
 const gl = cv.getContext('webgl', { antialias: true, alpha: false });
 if (!gl) {
   document.getElementById('fallback').hidden = false;
+  document.querySelector('.bloom-controls').hidden = true;
   throw new Error('WebGL is unavailable. Please use a browser with hardware acceleration.');
 }
 
@@ -21,8 +24,8 @@ const LIGHT = norm([-0.35, 0.55, 0.78]);
 const PTS = [], HAIR = [], CONN = [];
 const surfSamples = [];
 
-function put(arr, p, c, v, seed, flag) {
-  arr.push(p[0], p[1], p[2], c[0], c[1], c[2], v[0], v[1], v[2], seed, flag);
+function put(arr, p, c, v, seed, flag, closed = p) {
+  arr.push(p[0], p[1], p[2], c[0], c[1], c[2], v[0], v[1], v[2], seed, flag, ...closed);
 }
 
 function frame(center, axis) {
@@ -76,6 +79,13 @@ const C = {
 
 function addPetal(fr,o,mode,nPts,nHair) {
   const S=petalSurface(o), spots=[];
+  // Each point has a second pose on a folded petal around its own flower axis.
+  // Interpolating the two surfaces unfolds the petals rather than scaling an image.
+  const folded=(u,v)=>{
+    const radius=o.L*(0.075*Math.sin(Math.PI*u)+0.012*u);
+    const angle=o.az+v*0.5;
+    return fr.pt([Math.cos(angle)*radius,Math.sin(angle)*radius,u*o.L*0.86]);
+  };
   if(mode!=='leaf') for(let i=0;i<(mode==='lily'?110:40);i++)
     spots.push([0.07+0.62*Math.pow(rand(),1.25),rnd(-0.8,0.8),rnd(0.004,0.011)*o.L]);
 
@@ -123,7 +133,7 @@ function addPetal(fr,o,mode,nPts,nHair) {
     let sh=(0.36+0.8*diff)*(0.55+0.45*smooth(0,0.3,u))*(0.84+0.3*rand());
     if(rand()<0.04)sh*=1.5;
     c=[Math.min(1,c[0]*sh),Math.min(1,c[1]*sh),Math.min(1,c[2]*sh)];
-    put(PTS,W,c,[0,0,0],rand(),0);
+    put(PTS,W,c,[0,0,0],rand(),0,folded(u,v));
     if(i%14===0)surfSamples.push(W);
   }
 
@@ -137,7 +147,8 @@ function addPetal(fr,o,mode,nPts,nHair) {
     const base=mode==='leaf'?[0.45,0.6,0.3]:mode==='wilt'?[0.95,0.70,0.55]:[1,0.68,0.62];
     const tip=mode==='leaf'?[0.7,0.8,0.55]:[1,0.88,0.82];
     const seed=rand();
-    put(HAIR,W,base,V,seed,0); put(HAIR,W,tip,V,seed,1);
+    const closed=folded(u,v);
+    put(HAIR,W,base,V,seed,0,closed); put(HAIR,W,tip,V,seed,1,closed);
   }
 }
 
@@ -166,7 +177,7 @@ function addStamens(fr,L) {
       const t=rand(), p=at(t), j=0.007*L;
       const c=pist?[0.72,0.8,0.42]:mix3([0.80,0.86,0.36],[0.97,0.80,0.2],t);
       const sh=rnd(0.7,1.15);
-      put(PTS,fr.pt([p[0]+rnd(-j,j),p[1]+rnd(-j,j),p[2]+rnd(-j,j)]),c.map(x=>Math.min(1,x*sh)),[0,0,0],rand(),0);
+      put(PTS,fr.pt([p[0]+rnd(-j,j),p[1]+rnd(-j,j),p[2]+rnd(-j,j)]),c.map(x=>Math.min(1,x*sh)),[0,0,0],rand(),0,fr.pt([0,0,0]));
     }
     const tip=at(1),t0=at(0.96),ax=norm([tip[0]-t0[0],tip[1]-t0[1],tip[2]-t0[2]]);
     const side=norm(cross(ax,[ca,sa,0.3]));
@@ -175,7 +186,7 @@ function addStamens(fr,L) {
       const along=pist?ax:side, o2=cross(along,pist?side:ax), hl=(pist?0.02:0.075)*L;
       const p=[0,1,2].map(q=>tip[q]+along[q]*s*hl+(o2[q]*Math.cos(th)+(pist?side[q]:ax[q])*Math.sin(th))*rr);
       const c=pist?[0.45,0.5,0.22]:mix3([0.55,0.2,0.05],[0.9,0.5,0.15],rand());
-      put(PTS,fr.pt(p),c,[0,0,0],rand(),0);
+      put(PTS,fr.pt(p),c,[0,0,0],rand(),0,fr.pt([0,0,0]));
     }
   }
 }
@@ -275,8 +286,8 @@ function buildScene() {
 buildScene();
 
 const VS=`
-attribute vec3 aPos,aCol,aVec; attribute vec2 aSF;
-uniform mat3 uR; uniform float uT,uF,uAsp,uPs,uAlpha,uBias,uHair;
+attribute vec3 aPos,aCol,aVec,aClosed; attribute vec2 aSF;
+uniform mat3 uR; uniform float uT,uF,uAsp,uPs,uAlpha,uBias,uHair,uBloom;
 varying vec4 vC;
 vec3 flow(vec3 p,float t){
   return vec3(
@@ -286,21 +297,26 @@ vec3 flow(vec3 p,float t){
 }
 void main(){
   float s=aSF.x,tip=aSF.y;
-  vec3 p=aPos;
-  p+=0.045*flow(p,uT);
-  p+=0.012*flow(p*3.7+4.0,uT*1.9);
-  p+=0.0035*vec3(sin(uT*2.3+s*90.0),cos(uT*2.9+s*70.0),sin(uT*1.7+s*50.0));
+  float growth=smoothstep(0.0,0.32,uBloom);
+  float unfold=smoothstep(0.18,1.0,uBloom);
+  vec3 root=vec3(0.12,-2.5,-0.35);
+  vec3 p=mix(aClosed,aPos,unfold);
+  p=root+(p-root)*vec3(sqrt(growth),growth,sqrt(growth));
+  p+=0.045*growth*flow(p,uT);
+  p+=0.012*growth*flow(p*3.7+4.0,uT*1.9);
+  p+=0.0035*growth*vec3(sin(uT*2.3+s*90.0),cos(uT*2.9+s*70.0),sin(uT*1.7+s*50.0));
   vec3 hv=aVec*uHair*(0.7+0.5*sin(uT*1.4+s*40.0));
   hv+=length(aVec)*0.4*vec3(sin(uT*2.1+s*61.0),cos(uT*1.7+s*47.0),sin(uT*1.3+s*29.0));
-  p+=tip*hv;
+  p+=tip*hv*unfold;
   vec3 q=uR*p;
   float w=6.0-q.z;
   gl_Position=vec4(q.x*uF/uAsp,(q.y+0.22)*uF,(-q.z*0.15-uBias)*w,w);
   gl_PointSize=uPs*6.0/w;
-  vC=vec4(aCol,uAlpha*(1.0-0.45*tip));
+  float reveal=smoothstep(0.01,0.14,uBloom);
+  vC=vec4(aCol*reveal,uAlpha*(1.0-0.45*tip)*reveal);
 }`;
 
-const FS=`precision mediump float; varying vec4 vC; void main(){ gl_FragColor=vC; }`;
+const FS=`precision mediump float; varying vec4 vC; void main(){ if(vC.a<0.001) discard; gl_FragColor=vC; }`;
 
 function sh(type,src) {
   const s=gl.createShader(type);
@@ -314,25 +330,26 @@ const prog=gl.createProgram();
 gl.attachShader(prog,sh(gl.VERTEX_SHADER,VS));
 gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS));
 gl.linkProgram(prog);
+if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(prog));
 gl.useProgram(prog);
 
 const loc={};
-for(const n of ['aPos','aCol','aVec','aSF'])loc[n]=gl.getAttribLocation(prog,n);
+for(const n of ['aPos','aCol','aVec','aSF','aClosed'])loc[n]=gl.getAttribLocation(prog,n);
 const U={};
-for(const n of ['uR','uT','uF','uAsp','uPs','uAlpha','uBias','uHair'])U[n]=gl.getUniformLocation(prog,n);
+for(const n of ['uR','uT','uF','uAsp','uPs','uAlpha','uBias','uHair','uBloom'])U[n]=gl.getUniformLocation(prog,n);
 
 function buf(arr) {
   const b=gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER,b);
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(arr),gl.STATIC_DRAW);
-  return {b,n:arr.length/11};
+  return {b,n:arr.length/14};
 }
 
 const B={pts:buf(PTS),hair:buf(HAIR),conn:buf(CONN)};
 
 function bind(o) {
   gl.bindBuffer(gl.ARRAY_BUFFER,o.b);
-  const S=44;
+  const S=56;
   gl.enableVertexAttribArray(loc.aPos);
   gl.vertexAttribPointer(loc.aPos,3,gl.FLOAT,false,S,0);
   gl.enableVertexAttribArray(loc.aCol);
@@ -341,6 +358,8 @@ function bind(o) {
   gl.vertexAttribPointer(loc.aVec,3,gl.FLOAT,false,S,24);
   gl.enableVertexAttribArray(loc.aSF);
   gl.vertexAttribPointer(loc.aSF,2,gl.FLOAT,false,S,36);
+  gl.enableVertexAttribArray(loc.aClosed);
+  gl.vertexAttribPointer(loc.aClosed,3,gl.FLOAT,false,S,44);
 }
 
 let W,H,DPR;
@@ -364,15 +383,51 @@ addEventListener('pointermove',e=>{
 
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
 let reducedMotion=motionPreference.matches,t=0,last=performance.now();
-motionPreference.addEventListener('change', e => { reducedMotion=e.matches; });
+const cycle=new BloomCycle({reducedMotion});
+const autoButton=document.getElementById('auto-mode');
+const manualButton=document.getElementById('manual-mode');
+const bloomButton=document.getElementById('bloom');
+const closeButton=document.getElementById('close');
+const manualActions=document.getElementById('manual-actions');
+const status=document.getElementById('bloom-status');
+const phaseNames={opening:'Blooming',holding:'In bloom',closing:'Closing',resting:'Still',open:'In bloom',paused:'At rest'};
+let previousControls='';
+function updateControls(){
+  cv.dataset.bloom=cycle.progress.toFixed(4);
+  const controlsKey=`${cycle.mode}:${cycle.phase}:${cycle.progress===0}:${cycle.progress===1}`;
+  if(controlsKey===previousControls)return;
+  previousControls=controlsKey;
+  autoButton.setAttribute('aria-pressed',String(cycle.mode==='auto'));
+  manualButton.setAttribute('aria-pressed',String(cycle.mode==='manual'));
+  manualActions.hidden=cycle.mode!=='manual';
+  bloomButton.disabled=cycle.progress===1 || cycle.phase==='opening';
+  closeButton.disabled=cycle.progress===0 || cycle.phase==='closing';
+  const label=phaseNames[cycle.phase];
+  if(status.textContent!==label)status.textContent=label;
+  cv.dataset.phase=cycle.phase;
+  cv.dataset.mode=cycle.mode;
+}
+autoButton.addEventListener('click',()=>{cycle.setMode('auto');updateControls();});
+manualButton.addEventListener('click',()=>{cycle.setMode('manual');updateControls();});
+bloomButton.addEventListener('click',()=>{cycle.transition(1,reducedMotion);updateControls();});
+closeButton.addEventListener('click',()=>{cycle.transition(0,reducedMotion);updateControls();});
+motionPreference.addEventListener('change',e=>{
+  reducedMotion=e.matches;
+  if(reducedMotion){cycle.setMode('manual');cycle.transition(1,true);}
+  updateControls();
+});
+document.addEventListener('visibilitychange',()=>{last=performance.now();});
+updateControls();
 addEventListener('pointerout', e => {
   if (!e.relatedTarget) { mouse.tx=0; mouse.ty=0; }
 });
 
 function frameLoop(now) {
-  const dt=Math.min(0.05,(now-last)/1000);
+  const dt=document.hidden?0:Math.min(0.25,Math.max(0,(now-last)/1000));
   last=now;
-  if(!reducedMotion && !document.hidden)t+=dt;
+  if(!reducedMotion)t+=dt;
+  cycle.advance(dt,reducedMotion);
+  updateControls();
 
   if (!reducedMotion) {
     mouse.x+=(mouse.tx-mouse.x)*0.05;
@@ -393,6 +448,7 @@ function frameLoop(now) {
   gl.depthFunc(gl.LEQUAL);
   gl.uniformMatrix3fv(U.uR,false,R);
   gl.uniform1f(U.uT,t);
+  gl.uniform1f(U.uBloom,cycle.progress);
   gl.uniform1f(U.uAsp,asp);
   gl.uniform1f(U.uF,Math.min(6/2.0,6*asp/1.8));
   gl.uniform1f(U.uPs,Math.max(1.6,Math.min(cv.height,cv.width*1.2)/900*2.5));
@@ -408,7 +464,7 @@ function frameLoop(now) {
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   gl.depthMask(false);
-  gl.uniform1f(U.uAlpha,0.2);
+  gl.uniform1f(U.uAlpha,0.2*smooth(0.35,1,cycle.progress));
   bind(B.conn);
   gl.drawArrays(gl.LINES,0,B.conn.n);
   gl.uniform1f(U.uAlpha,0.7);

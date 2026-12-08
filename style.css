@@ -11,3 +11,14 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 #fallback,.no-script{position:fixed;inset:0;max-width:32rem;margin:auto;height:max-content;padding:24px;text-align:center;font-size:16px;line-height:1.6}
 [hidden]{display:none!important}
 @media(max-width:480px){.clock{left:max(22px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom))}}
+
+.bloom-controls{position:fixed;right:max(32px,env(safe-area-inset-right));bottom:max(28px,env(safe-area-inset-bottom));z-index:5;display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.phase-label{font-size:11px;letter-spacing:.12em;color:rgba(255,221,210,.42);padding-right:6px;text-shadow:0 2px 12px #000}
+.mode-switch,.manual-actions{display:flex;gap:4px;padding:4px;border:1px solid rgba(255,221,210,.14);border-radius:28px;background:rgba(10,3,3,.65);backdrop-filter:blur(14px)}
+.bloom-controls button{min-height:40px;min-width:68px;padding:8px 16px;border:0;border-radius:24px;background:transparent;color:rgba(255,221,210,.6);font:inherit;font-size:13px;cursor:pointer;transition:background .2s,color .2s}
+.bloom-controls button[aria-pressed="true"]{background:rgba(214,58,59,.22);color:#ffe1d7}
+.bloom-controls button:hover:not(:disabled){background:rgba(255,221,210,.1);color:#ffe1d7}
+.bloom-controls button:focus-visible{outline:2px solid #e57e77;outline-offset:3px}
+.bloom-controls button:disabled{opacity:.3;cursor:default}
+@media(max-width:480px){.bloom-controls{right:max(18px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));gap:8px}.bloom-controls button{min-width:62px;padding-inline:12px}}
+@media(prefers-reduced-motion:reduce){.bloom-controls button{transition:none}}
